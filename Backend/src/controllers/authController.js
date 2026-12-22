@@ -11,7 +11,7 @@ export const signup = async (req, res) => {
     if (!fullName || !email || !password || !role) {
       return res.status(400).json({ message: "Invalid credential" });
     }
-    if (password < 8) {
+    if (password.length < 8) {
       return res
         .status(400)
         .json({ message: "Min password length should be 8" });
@@ -86,7 +86,7 @@ export const login = async (req, res) => {
       return res.status(200).json({ message: "Invalid credentials" });
     }
 
-    if (password < 8) {
+    if (password.length < 8) {
       console.log("Inavalid credentials");
       return res
         .status(200)
@@ -131,7 +131,7 @@ export const login = async (req, res) => {
 
 export const logout = async (req, res) => {
   try {
-    res.cookie("jwt", "", { maxAge: 0 });
+    res.cookie("jwt", "", { maxAge: 0, httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: process.env.NODE_ENV === "production" ? "none" : "lax" });
     res.status(200).json({ message: "logged out" });
   } catch (error) {
     res.status(500).json({ message: "internal server error", error });
@@ -171,11 +171,12 @@ export const forgotPassword = async (req, res) => {
     // Generate a 15-minute token containing the user's ID and role
     const resetToken = jwt.sign(
       { id: existingUser._id, role: existingUser.role },
-      process.env.JWt_SECRET,
+      process.env.JWT_SECRET,
       { expiresIn: "15m" }
     );
 
-    const resetUrl = `http://localhost:5173/reset-password/${resetToken}`;
+    const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/$/, "");
+    const resetUrl = `${clientUrl}/reset-password/${resetToken}`;
 
     await sendResetEmail(existingUser.email, resetUrl);
 
@@ -196,7 +197,7 @@ export const resetPassword = async (req, res) => {
     }
 
     // Verify token
-    const decoded = jwt.verify(token, process.env.JWt_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
     // Find the user by decoded ID
     const [user, vendor, admin] = await Promise.all([
